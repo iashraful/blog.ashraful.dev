@@ -43,6 +43,17 @@ describe('useDevtoApi requests', () => {
       `/api/devto/articles/${encodeURIComponent(slug)}`,
     )
   })
+
+  it('uses encoded internal comment and related routes', async () => {
+    vi.stubGlobal('$fetch', fetchMock.mockResolvedValue([]))
+    const api = useDevtoApi()
+
+    await api.getComments('blog 42/nuxt?')
+    await api.getRelatedArticles('blog 42/nuxt?')
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/devto/articles/blog%2042%2Fnuxt%3F/comments')
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/devto/articles/blog%2042%2Fnuxt%3F/related')
+  })
 })
 
 describe('useDevtoApi tag normalization', () => {

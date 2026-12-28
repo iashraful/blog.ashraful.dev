@@ -1,6 +1,7 @@
 import type {
   DevtoArticle,
   DevtoArticleSummary,
+  DevtoComment,
   DevtoFollower,
   DevtoUser,
 } from '../shared/types/devto'
@@ -8,6 +9,7 @@ import type {
 export type {
   DevtoArticle,
   DevtoArticleSummary,
+  DevtoComment,
   DevtoFollower,
   DevtoUser,
 } from '../shared/types/devto'
@@ -37,6 +39,18 @@ export function useDevtoApi() {
     )
   }
 
+  async function getComments(slug: string): Promise<DevtoComment[]> {
+    return await $fetch<DevtoComment[]>(
+      `/api/devto/articles/${encodeURIComponent(slug)}/comments`,
+    )
+  }
+
+  async function getRelatedArticles(slug: string): Promise<DevtoArticleSummary[]> {
+    return await $fetch<DevtoArticleSummary[]>(
+      `/api/devto/articles/${encodeURIComponent(slug)}/related`,
+    )
+  }
+
   function normalizeTags(tags: string | string[]): string[] {
     if (Array.isArray(tags)) return tags
     if (typeof tags === 'string' && tags.length > 0) {
@@ -51,6 +65,8 @@ export function useDevtoApi() {
     getArticlesByTag,
     getFollowers,
     getArticleBySlug,
+    getComments,
+    getRelatedArticles,
     normalizeTags,
   }
 }

@@ -368,6 +368,27 @@ describe('DEV related articles', () => {
   })
 })
 
+describe('DEV article engagement handler configuration', () => {
+  it('keeps comment and related handlers public and username-scoped', () => {
+    const comments = readFileSync(
+      new URL('../../server/api/devto/articles/[slug]/comments.get.ts', import.meta.url),
+      'utf8',
+    )
+    const related = readFileSync(
+      new URL('../../server/api/devto/articles/[slug]/related.get.ts', import.meta.url),
+      'utf8',
+    )
+
+    for (const handler of [comments, related]) {
+      expect(handler).toContain("getRouterParam(event, 'slug')")
+      expect(handler).toContain('config.public.devToUsername')
+      expect(handler).not.toContain('devToApiKey')
+    }
+    expect(comments).toContain('getDevtoComments(')
+    expect(related).toContain('getDevtoRelatedArticles(')
+  })
+})
+
 describe('Docker runtime configuration', () => {
   it('maps the DEV API key to Nuxt runtime config', () => {
     const compose = readFileSync(new URL('../../docker-compose.yml', import.meta.url), 'utf8')
