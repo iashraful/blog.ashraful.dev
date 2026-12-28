@@ -1,6 +1,7 @@
 import { createError } from 'h3'
 import type {
   DevtoArticle,
+  DevtoArticleEngagement,
   DevtoArticleSummary,
   DevtoComment,
   DevtoFollower,
@@ -273,6 +274,31 @@ export function rankRelatedArticles(
       || new Date(b.article.published_at).getTime() - new Date(a.article.published_at).getTime())
     .slice(0, limit)
     .map(entry => entry.article)
+}
+
+export async function getDevtoArticleEngagement(
+  username: unknown,
+  slug: unknown,
+): Promise<DevtoArticleEngagement> {
+  const configuredUsername = requireUsername(username)
+  const articleSlug = requireSlug(slug)
+
+  return await withDevtoFsCache(
+    `engagement_${configuredUsername}_${articleSlug}`,
+    async () => {
+      const article = await getDevtoArticle(configuredUsername, articleSlug)
+      const articles = await getDevtoAllArticles(configuredUsername)
+      const fresh = articles.find(
+        candidate => candidate.slug === articleSlug || candidate.id === article.id,
+      )
+
+      return {
+        positive_reactions_count: fresh?.positive_reactions_count ?? article.positive_reactions_count,
+        comments_count: fresh?.comments_count ?? article.comments_count,
+      }
+    },
+    { ttlMs: getArticlesTtlMs() },
+  )
 }
 
 export async function getDevtoRelatedArticles(

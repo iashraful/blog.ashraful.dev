@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import {
   getDevtoAllArticles,
   getDevtoArticle,
+  getDevtoArticleEngagement,
   getDevtoArticles,
   getDevtoArticlesByTag,
   getDevtoComments,
@@ -278,7 +279,7 @@ describe('DEV server client comment requests', () => {
   })
 })
 
-const summary = (id: number, slug: string, tags: string[], reactions = 0, publishedAt = '2026-01-01T00:00:00Z') => ({
+const summary = (id: number, slug: string, tags: string[], reactions = 0, publishedAt = '2026-01-01T00:00:00Z', comments = 0) => ({
   id,
   title: `Article ${id}`,
   slug,
@@ -288,7 +289,7 @@ const summary = (id: number, slug: string, tags: string[], reactions = 0, publis
   published_at: publishedAt,
   reading_time_minutes: 1,
   positive_reactions_count: reactions,
-  comments_count: 0,
+  comments_count: comments,
   tag_list: tags,
   path: `/article-${id}`,
   url: `https://dev.to/ashraful/${slug}`,
@@ -400,8 +401,36 @@ describe('DEV related articles', () => {
   })
 })
 
+describe('DEV article engagement', () => {
+  it('returns fresh counts from the author article list', async () => {
+    vi.stubGlobal('$fetch', fetchMock
+      .mockResolvedValueOnce({ id: 1, slug: 'current', positive_reactions_count: 0, comments_count: 0 })
+      .mockResolvedValueOnce([
+        summary(1, 'current', [], 12, '2026-01-01T00:00:00Z', 3),
+      ]))
+
+    await expect(getDevtoArticleEngagement('ashraful', 'current')).resolves.toEqual({
+      positive_reactions_count: 12,
+      comments_count: 3,
+    })
+    expect(fetchMock).toHaveBeenNthCalledWith(1, 'https://dev.to/api/articles/ashraful/current')
+    expect(fetchMock).toHaveBeenNthCalledWith(2, 'https://dev.to/api/articles?username=ashraful&per_page=200')
+  })
+
+  it('falls back to the cached article counts when the list misses the article', async () => {
+    vi.stubGlobal('$fetch', fetchMock
+      .mockResolvedValueOnce({ id: 1, slug: 'current', positive_reactions_count: 4, comments_count: 2 })
+      .mockResolvedValueOnce([summary(2, 'other', [], 9, '2026-01-01T00:00:00Z', 5)]))
+
+    await expect(getDevtoArticleEngagement('ashraful', 'current')).resolves.toEqual({
+      positive_reactions_count: 4,
+      comments_count: 2,
+    })
+  })
+})
+
 describe('DEV article engagement handler configuration', () => {
-  it('keeps comment and related handlers public and username-scoped', () => {
+  it('keeps comment, related, and engagement handlers public and username-scoped', () => {
     const comments = readFileSync(
       new URL('../../server/api/devto/articles/[slug]/comments.get.ts', import.meta.url),
       'utf8',
@@ -410,14 +439,19 @@ describe('DEV article engagement handler configuration', () => {
       new URL('../../server/api/devto/articles/[slug]/related.get.ts', import.meta.url),
       'utf8',
     )
+    const engagement = readFileSync(
+      new URL('../../server/api/devto/articles/[slug]/engagement.get.ts', import.meta.url),
+      'utf8',
+    )
 
-    for (const handler of [comments, related]) {
+    for (const handler of [comments, related, engagement]) {
       expect(handler).toContain("getRouterParam(event, 'slug')")
       expect(handler).toContain('config.public.devToUsername')
       expect(handler).not.toContain('devToApiKey')
     }
     expect(comments).toContain('getDevtoComments(')
     expect(related).toContain('getDevtoRelatedArticles(')
+    expect(engagement).toContain('getDevtoArticleEngagement(')
   })
 })
 

@@ -1,5 +1,6 @@
 import type {
   DevtoArticle,
+  DevtoArticleEngagement,
   DevtoArticleSummary,
   DevtoComment,
   DevtoFollower,
@@ -8,6 +9,7 @@ import type {
 
 export type {
   DevtoArticle,
+  DevtoArticleEngagement,
   DevtoArticleSummary,
   DevtoComment,
   DevtoFollower,
@@ -51,6 +53,12 @@ export function useDevtoApi() {
     )
   }
 
+  async function getArticleEngagement(slug: string): Promise<DevtoArticleEngagement> {
+    return await $fetch<DevtoArticleEngagement>(
+      `/api/devto/articles/${encodeURIComponent(slug)}/engagement`,
+    )
+  }
+
   function normalizeTags(tags: string | string[]): string[] {
     if (Array.isArray(tags)) return tags
     if (typeof tags === 'string' && tags.length > 0) {
@@ -67,6 +75,7 @@ export function useDevtoApi() {
     getArticleBySlug,
     getComments,
     getRelatedArticles,
+    getArticleEngagement,
     normalizeTags,
   }
 }

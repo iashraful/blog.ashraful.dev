@@ -48,10 +48,10 @@
             </span>
             <span class="inline-flex items-center gap-2">
               <AppIcon name="heart" :size="16" />
-              {{ article.positive_reactions_count }} reactions
+              {{ reactionCount }} reactions
             </span>
             <span class="inline-flex items-center gap-2">
-              {{ article.comments_count }} comments
+              {{ displayCommentCount }} comments
             </span>
             <span v-if="tags.length > 0" class="flex flex-wrap gap-1.5">
               <span
@@ -82,7 +82,7 @@
           <!-- Engagement -->
           <div class="max-w-3xl mx-auto">
             <ArticleReactions
-              :reactions="article.positive_reactions_count"
+              :reactions="reactionCount"
               :url="article.url"
             />
 
@@ -107,7 +107,7 @@
 
             <ArticleComments
               :comments="comments ?? []"
-              :comment-count="article.comments_count"
+              :comment-count="displayCommentCount"
               :article-url="article.url"
               :pending="commentsPending"
               :error="Boolean(commentsError)"
@@ -127,13 +127,16 @@
 </template>
 
 <script setup lang="ts">
+import { resolveCommentCount } from '~/utils/commentCount'
+
 const route = useRoute()
-const { getArticleBySlug, getComments, getRelatedArticles, normalizeTags } = useDevtoApi()
+const { getArticleBySlug, getComments, getRelatedArticles, getArticleEngagement, normalizeTags } = useDevtoApi()
 
 const [
   { data: article, error, pending, refresh },
   { data: comments, error: commentsError, pending: commentsPending, refresh: refreshComments },
   { data: related, error: relatedError, pending: relatedPending, refresh: refreshRelated },
+  { data: engagement },
 ] = await Promise.all([
   useAsyncData(
     `article-${route.params.slug}`,
@@ -147,7 +150,22 @@ const [
     `article-related-${route.params.slug}`,
     () => getRelatedArticles(route.params.slug as string),
   ),
+  useAsyncData(
+    `article-engagement-${route.params.slug}`,
+    () => getArticleEngagement(route.params.slug as string),
+  ),
 ])
+
+const reactionCount = computed(() =>
+  engagement.value?.positive_reactions_count ?? article.value?.positive_reactions_count ?? 0,
+)
+
+const displayCommentCount = computed(() =>
+  resolveCommentCount(
+    comments.value,
+    engagement.value?.comments_count ?? article.value?.comments_count ?? 0,
+  ),
+)
 
 const tags = computed(() => {
   if (!article.value) return []

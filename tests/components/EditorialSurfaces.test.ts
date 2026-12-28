@@ -239,23 +239,28 @@ describe('editorial article reader surface', () => {
     expect(article).toContain('py-2')
   })
 
-  it('shows public reaction and comment counts in article metadata', () => {
+  it('shows refreshed public reaction and comment counts in article metadata', () => {
     const article = source('pages/article/[slug].vue')
 
-    expect(article).toContain('article.positive_reactions_count')
-    expect(article).toContain('article.comments_count')
+    expect(article).toContain('article.value?.positive_reactions_count')
+    expect(article).toContain('article.value?.comments_count')
+    expect(article).toContain('{{ reactionCount }} reactions')
+    expect(article).toContain('{{ displayCommentCount }} comments')
   })
 
-  it('loads comments and related articles in parallel and renders the engagement sections', () => {
+  it('loads comments, engagement, and related articles in parallel and renders the engagement sections', () => {
     const article = source('pages/article/[slug].vue')
 
     expect(article).toContain('getComments')
+    expect(article).toContain('getArticleEngagement')
     expect(article).toContain('getRelatedArticles')
     expect(article).toContain('Promise.all')
+    expect(article).toContain('resolveCommentCount')
     expect(article).toContain('<ArticleReactions')
     expect(article).toContain('<RelatedArticles')
     expect(article).toContain('<ArticleComments')
-    expect(article).toContain(':reactions="article.positive_reactions_count"')
+    expect(article).toContain(':reactions="reactionCount"')
+    expect(article).toContain(':comment-count="displayCommentCount"')
     expect(article).toContain(':url="article.url"')
     expect(article).toContain('name="heart"')
     expect(article).toContain('refreshComments()')

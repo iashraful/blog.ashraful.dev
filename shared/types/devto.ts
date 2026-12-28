@@ -57,3 +57,8 @@ export interface DevtoComment {
   user: DevtoCommentUser
   children?: DevtoComment[]
 }
+
+export interface DevtoArticleEngagement {
+  positive_reactions_count: number
+  comments_count: number
+}
