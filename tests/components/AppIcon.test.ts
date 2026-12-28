@@ -26,6 +26,7 @@ describe('AppIcon', () => {
       'facebook',
       'link',
       'check',
+      'heart',
     ]) {
       expect(source).toContain(`'${name}'`)
     }

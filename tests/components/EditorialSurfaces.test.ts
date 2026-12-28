@@ -303,6 +303,21 @@ describe('editorial about surface', () => {
   })
 })
 
+describe('article reactions callout', () => {
+  it('renders a read-only reactions summary with correct copy and DEV link', () => {
+    const reactions = source('components/ArticleReactions.vue')
+
+    expect(reactions).toContain('name="heart"')
+    expect(reactions).toContain('Be the first to react on DEV')
+    expect(reactions).toContain('1 developer reacted on DEV')
+    expect(reactions).toContain('developers reacted on DEV')
+    expect(reactions).toContain('React on DEV')
+    expect(reactions).toContain('rel="noopener noreferrer"')
+    expect(reactions).toContain('dark:text-indigo-300')
+    expect(reactions).not.toContain('<button')
+  })
+})
+
 describe('editorial footer surface', () => {
   it('uses readable copy and a comfortable footer link target', () => {
     const footer = source('components/AppFooter.vue')
