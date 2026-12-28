@@ -334,6 +334,36 @@ describe('related articles section', () => {
   })
 })
 
+describe('article comments section', () => {
+  it('shows a read-only discussion with capped top-level comments and DEV links', () => {
+    const comments = source('components/ArticleComments.vue')
+
+    expect(comments).toContain('const MAX_TOP_LEVEL = 20')
+    expect(comments).toContain('props.comments.slice(0, MAX_TOP_LEVEL)')
+    expect(comments).toContain('props.comments.length > MAX_TOP_LEVEL')
+    expect(comments).toContain('<CommentItem')
+    expect(comments).toContain('No comments yet. Start the conversation on DEV.')
+    expect(comments).toContain('View all comments on DEV')
+    expect(comments).toContain('Join the discussion on DEV')
+    expect(comments).toContain('<ErrorBanner')
+    expect(comments).toContain("Couldn't load comments. Please try again.")
+    expect(comments).toContain('emit(\'retry\')')
+    expect(comments).not.toContain('<form')
+  })
+
+  it('renders recursive comments defensively with author links and sanitized DEV HTML output', () => {
+    const item = source('components/CommentItem.vue')
+
+    expect(item).toContain('comment.body_html')
+    expect(item).toContain('<CommentItem')
+    expect(item).toContain('comment.children?.length')
+    expect(item).toContain('comment.user?.profile_image')
+    expect(item).toContain('`https://dev.to/${comment.user?.username ?? \'\'}`')
+    expect(item).toContain('rel="noopener noreferrer"')
+    expect(item).not.toContain('<button')
+  })
+})
+
 describe('editorial footer surface', () => {
   it('uses readable copy and a comfortable footer link target', () => {
     const footer = source('components/AppFooter.vue')
