@@ -311,20 +311,26 @@ describe('DEV related articles', () => {
   })
 
   it('fetches a single tag feed and returns ranked related articles', async () => {
-    const candidates = [
-      summary(2, 'related-two', ['vue', 'nuxt'], 10),
+    const authorArticles = [
       summary(1, 'current', ['vue', 'nuxt'], 100),
+      summary(2, 'related-two', ['vue', 'nuxt'], 10),
       summary(3, 'related-one', ['vue'], 5),
     ]
     vi.stubGlobal('$fetch', fetchMock
       .mockResolvedValueOnce({ id: 1, slug: 'current', tag_list: ['vue', 'nuxt'] })
-      .mockResolvedValueOnce(candidates))
+      .mockResolvedValueOnce(authorArticles)
+      .mockResolvedValueOnce([
+        summary(2, 'related-two', ['vue', 'nuxt'], 10),
+        summary(1, 'current', ['vue', 'nuxt'], 100),
+        summary(3, 'related-one', ['vue'], 5),
+      ]))
 
     const result = await getDevtoRelatedArticles('ashraful', 'current')
 
     expect(fetchMock).toHaveBeenNthCalledWith(1, 'https://dev.to/api/articles/ashraful/current')
+    expect(fetchMock).toHaveBeenNthCalledWith(2, 'https://dev.to/api/articles?username=ashraful&per_page=200')
     expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
+      3,
       'https://dev.to/api/articles?tags=vue%2Cnuxt&per_page=30',
     )
     expect(result.map(a => a.id)).toEqual([2, 3])
@@ -350,8 +356,34 @@ describe('DEV related articles', () => {
   it('falls back to the author other articles when the tag feed has no usable matches', async () => {
     vi.stubGlobal('$fetch', fetchMock
       .mockResolvedValueOnce({ id: 1, slug: 'current', tag_list: ['vue'] })
-      .mockResolvedValueOnce([summary(1, 'current', ['vue'])])
-      .mockResolvedValueOnce([summary(1, 'current', []), summary(2, 'other', [])]))
+      .mockResolvedValueOnce([summary(1, 'current', []), summary(2, 'other', [])])
+      .mockResolvedValueOnce([summary(1, 'current', ['vue'])]))
+
+    const result = await getDevtoRelatedArticles('ashraful', 'current')
+
+    expect(result.map(a => a.id)).toEqual([2])
+  })
+
+  it('excludes related candidates from other DEV authors', async () => {
+    const authorArticles = [
+      summary(1, 'current', ['vue'], 10),
+      summary(2, 'own-related', ['vue'], 1),
+    ]
+    vi.stubGlobal('$fetch', fetchMock.mockImplementation(async (url: string) => {
+      if (url === 'https://dev.to/api/articles/ashraful/current') {
+        return { id: 1, slug: 'current', tag_list: ['vue'] }
+      }
+      if (url === 'https://dev.to/api/articles?username=ashraful&per_page=200') {
+        return authorArticles
+      }
+      if (url === 'https://dev.to/api/articles?tags=vue&per_page=30') {
+        return [
+          summary(9, 'foreign-article', ['vue'], 500),
+          ...authorArticles,
+        ]
+      }
+      throw new Error(`Unexpected fetch: ${url}`)
+    }))
 
     const result = await getDevtoRelatedArticles('ashraful', 'current')
 

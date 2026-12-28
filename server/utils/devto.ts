@@ -286,17 +286,22 @@ export async function getDevtoRelatedArticles(
     `related_${configuredUsername}_${articleSlug}`,
     async () => {
       const article = await getDevtoArticle(configuredUsername, articleSlug)
+      const authorArticles = await getDevtoAllArticles(configuredUsername)
       const tags = normalizeServerTags(article.tag_list)
 
       if (tags.length > 0) {
+        const ownIds = new Set(authorArticles.map(other => other.id))
+        const ownSlugs = new Set(authorArticles.map(other => other.slug))
         const candidates = await fetchDevto<DevtoArticleSummary[]>(
           `/articles?tags=${encodeURIComponent(tags.join(','))}&per_page=30`,
         )
-        const ranked = rankRelatedArticles(article, candidates)
+        const ownCandidates = candidates.filter(candidate =>
+          ownIds.has(candidate.id) || ownSlugs.has(candidate.slug),
+        )
+        const ranked = rankRelatedArticles(article, ownCandidates)
         if (ranked.length > 0) return ranked
       }
 
-      const authorArticles = await getDevtoAllArticles(configuredUsername)
       return authorArticles
         .filter(other => other.id !== article.id && other.slug !== articleSlug)
         .sort((a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime())
