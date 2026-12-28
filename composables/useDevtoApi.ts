@@ -67,6 +67,10 @@ export function useDevtoApi() {
     )
   }
 
+  async function getAllArticles(): Promise<DevtoArticleSummary[]> {
+    return await $fetch<DevtoArticleSummary[]>('/api/devto/articles/all')
+  }
+
   function normalizeTags(tags: string | string[]): string[] {
     if (Array.isArray(tags)) return tags
     if (typeof tags === 'string' && tags.length > 0) {
@@ -85,6 +89,7 @@ export function useDevtoApi() {
     getRelatedArticles,
     getArticleEngagement,
     getArticlePage,
+    getAllArticles,
     normalizeTags,
   }
 }

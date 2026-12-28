@@ -48,9 +48,9 @@ import { filterArticles } from '~/utils/articleSearch'
 
 const route = useRoute()
 const router = useRouter()
-const { getArticles } = useDevtoApi()
+const { getAllArticles } = useDevtoApi()
 
-const { data: articles, error, pending, refresh } = await useAsyncData('devto-articles-search', () => getArticles())
+const { data: articles, error, pending, refresh } = await useAsyncData('devto-articles-search', () => getAllArticles())
 const query = computed(() => String(route.query.q || '').trim())
 const searchQuery = ref(query.value)
 const filteredArticles = computed(() => filterArticles(articles.value || [], query.value))

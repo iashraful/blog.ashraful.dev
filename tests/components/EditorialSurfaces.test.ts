@@ -52,6 +52,8 @@ describe('article search page', () => {
     const search = source('pages/search.vue')
 
     expect(search).toContain("String(route.query.q || '').trim()")
+    expect(search).toContain('getAllArticles')
+    expect(search).not.toContain('getArticles(')
     expect(search).toContain('filterArticles(articles.value || [], query.value)')
     expect(search).toContain('v-for="article in filteredArticles"')
     expect(search).toContain('<ArticleCard')

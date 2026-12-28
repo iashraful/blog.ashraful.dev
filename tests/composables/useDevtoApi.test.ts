@@ -25,6 +25,14 @@ describe('useDevtoApi requests', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/devto/articles?page=2')
   })
 
+  it('uses the internal all-articles route for search', async () => {
+    vi.stubGlobal('$fetch', fetchMock.mockResolvedValue([]))
+
+    await useDevtoApi().getAllArticles()
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/devto/articles/all')
+  })
+
   it('uses an encoded paginated tag archive route', async () => {
     vi.stubGlobal('$fetch', fetchMock.mockResolvedValue([]))
 

@@ -511,6 +511,17 @@ describe('DEV article page aggregate', () => {
 })
 
 describe('DEV article engagement handler configuration', () => {
+  it('exposes all author articles through a public username-scoped route', () => {
+    const handler = readFileSync(
+      new URL('../../server/api/devto/articles/all.get.ts', import.meta.url),
+      'utf8',
+    )
+
+    expect(handler).toContain('config.public.devToUsername')
+    expect(handler).toContain('getDevtoAllArticles(')
+    expect(handler).not.toContain('devToApiKey')
+  })
+
   it('keeps comment, related, and engagement handlers public and username-scoped', () => {
     const comments = readFileSync(
       new URL('../../server/api/devto/articles/[slug]/comments.get.ts', import.meta.url),
