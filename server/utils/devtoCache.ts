@@ -15,6 +15,7 @@ export interface DevtoCacheOptions {
 
 const DEFAULT_CACHE_DIR = join(process.cwd(), '.cache', 'devto')
 const DEFAULT_TTL_MS = 60 * 60 * 1000 // 1 hour
+const inFlightFetches = new Map<string, Promise<unknown>>()
 
 export function parseTtlSeconds(envVal: string | undefined, defaultMs: number): number {
   if (typeof envVal !== 'string') return defaultMs
@@ -169,24 +170,38 @@ export async function withDevtoFsCache<T>(
     }
   }
 
-  // Cache is missing or expired, attempt upstream fetch
-  try {
-    const freshData = await fetcher()
-    await writeDevtoFsCache(key, freshData, cacheDir)
-    return freshData
+  // Cache is missing or expired; share one upstream fetch per cache file
+  const cacheFilePath = getCacheFilePath(key, cacheDir)
+  const pendingFetch = inFlightFetches.get(cacheFilePath)
+  if (pendingFetch) {
+    return await pendingFetch as T
   }
-  catch (error) {
-    // If upstream fails (e.g. 429 Too Many Requests, server error, network issue) and we have any stale cache
-    if (existingCache && shouldFallbackToStale(error)) {
-      const status = (error as { statusCode?: number, response?: { status?: number } })?.statusCode
-        || (error as { response?: { status?: number } })?.response?.status
-      console.warn(
-        `[devto-cache] Upstream DEV fetch failed for "${key}" (status: ${status || 'unknown'}). Serving stale cache from disk.`,
-      )
-      return existingCache.data
-    }
 
-    // No cache to fall back to or error shouldn't be masked; rethrow the error
-    throw error
-  }
+  const loadPromise = (async () => {
+    try {
+      const freshData = await fetcher()
+      await writeDevtoFsCache(key, freshData, cacheDir)
+      return freshData
+    }
+    catch (error) {
+      // If upstream fails (e.g. 429 Too Many Requests, server error, network issue) and we have any stale cache
+      if (existingCache && shouldFallbackToStale(error)) {
+        const status = (error as { statusCode?: number, response?: { status?: number } })?.statusCode
+          || (error as { response?: { status?: number } })?.response?.status
+        console.warn(
+          `[devto-cache] Upstream DEV fetch failed for "${key}" (status: ${status || 'unknown'}). Serving stale cache from disk.`,
+        )
+        return existingCache.data
+      }
+
+      // No cache to fall back to or error shouldn't be masked; rethrow the error
+      throw error
+    }
+    finally {
+      inFlightFetches.delete(cacheFilePath)
+    }
+  })()
+
+  inFlightFetches.set(cacheFilePath, loadPromise)
+  return await loadPromise
 }

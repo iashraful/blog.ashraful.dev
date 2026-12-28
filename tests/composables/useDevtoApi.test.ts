@@ -51,10 +51,12 @@ describe('useDevtoApi requests', () => {
     await api.getComments('blog 42/nuxt?')
     await api.getRelatedArticles('blog 42/nuxt?')
     await api.getArticleEngagement('blog 42/nuxt?')
+    await api.getArticlePage('blog 42/nuxt?')
 
     expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/devto/articles/blog%2042%2Fnuxt%3F/comments')
     expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/devto/articles/blog%2042%2Fnuxt%3F/related')
     expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/devto/articles/blog%2042%2Fnuxt%3F/engagement')
+    expect(fetchMock).toHaveBeenNthCalledWith(4, '/api/devto/articles/blog%2042%2Fnuxt%3F/page')
   })
 })
 

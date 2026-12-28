@@ -2,6 +2,7 @@ import { createError } from 'h3'
 import type {
   DevtoArticle,
   DevtoArticleEngagement,
+  DevtoArticlePage,
   DevtoArticleSummary,
   DevtoComment,
   DevtoFollower,
@@ -329,10 +330,46 @@ export async function getDevtoRelatedArticles(
       }
 
       return authorArticles
-        .filter(other => other.id !== article.id && other.slug !== articleSlug)
+        .filter(other =>
+          other.id !== article.id
+          && other.slug !== articleSlug
+          && Boolean(other.title)
+          && Boolean(other.slug),
+        )
         .sort((a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime())
         .slice(0, 3)
     },
     { ttlMs: getArticlesTtlMs() },
   )
+}
+
+export async function getDevtoArticlePage(
+  username: unknown,
+  slug: unknown,
+): Promise<DevtoArticlePage> {
+  const configuredUsername = requireUsername(username)
+  const articleSlug = requireSlug(slug)
+
+  const [articleResult, commentsResult, relatedResult, engagementResult] = await Promise.allSettled([
+    getDevtoArticle(configuredUsername, articleSlug),
+    getDevtoComments(configuredUsername, articleSlug),
+    getDevtoRelatedArticles(configuredUsername, articleSlug),
+    getDevtoArticleEngagement(configuredUsername, articleSlug),
+  ])
+
+  if (articleResult.status === 'rejected') {
+    throw articleResult.reason
+  }
+
+  return {
+    article: articleResult.value,
+    comments: commentsResult.status === 'fulfilled' ? commentsResult.value : null,
+    related: relatedResult.status === 'fulfilled' ? relatedResult.value : null,
+    engagement: engagementResult.status === 'fulfilled' ? engagementResult.value : null,
+    errors: {
+      comments: commentsResult.status === 'rejected',
+      related: relatedResult.status === 'rejected',
+      engagement: engagementResult.status === 'rejected',
+    },
+  }
 }

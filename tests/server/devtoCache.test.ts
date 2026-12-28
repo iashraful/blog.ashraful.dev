@@ -219,6 +219,28 @@ describe('devto filesystem cache', () => {
     expect(thirdFetcher).toHaveBeenCalledTimes(1)
   })
 
+  it('deduplicates concurrent cache misses into one fetcher call', async () => {
+    let release!: (value: { id: number }) => void
+    const fetcher = vi.fn(() => new Promise<{ id: number }>((resolve) => {
+      release = resolve
+    }))
+
+    const first = withDevtoFsCache('concurrent_key', fetcher, {
+      cacheDir: TEST_CACHE_DIR,
+      ttlMs: 60000,
+    })
+    const second = withDevtoFsCache('concurrent_key', fetcher, {
+      cacheDir: TEST_CACHE_DIR,
+      ttlMs: 60000,
+    })
+
+    await new Promise(resolve => setImmediate(resolve))
+    release({ id: 1 })
+
+    await expect(Promise.all([first, second])).resolves.toEqual([{ id: 1 }, { id: 1 }])
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+
   it('bypasses cache when DEVTO_CACHE is set to false', async () => {
     process.env.DEVTO_CACHE = 'false'
     const fetcher = vi.fn().mockResolvedValue({ id: 99 })

@@ -219,7 +219,7 @@ describe('editorial article reader surface', () => {
     expect(article).toContain(':href="article.url"')
     expect(article).toContain('@retry="refresh()"')
     expect(article).toContain('route.params.slug')
-    expect(article).toContain('getArticleBySlug')
+    expect(article).toContain('getArticlePage')
   })
 
   it('uses paper-based dark contrast and editorial loading surfaces', () => {
@@ -242,19 +242,20 @@ describe('editorial article reader surface', () => {
   it('shows refreshed public reaction and comment counts in article metadata', () => {
     const article = source('pages/article/[slug].vue')
 
+    expect(article).toContain('page.value?.engagement?.positive_reactions_count')
     expect(article).toContain('article.value?.positive_reactions_count')
     expect(article).toContain('article.value?.comments_count')
     expect(article).toContain('{{ reactionCount }} reactions')
     expect(article).toContain('{{ displayCommentCount }} comments')
   })
 
-  it('loads comments, engagement, and related articles in parallel and renders the engagement sections', () => {
+  it('loads the article page aggregate in one request and renders the engagement sections', () => {
     const article = source('pages/article/[slug].vue')
 
-    expect(article).toContain('getComments')
-    expect(article).toContain('getArticleEngagement')
-    expect(article).toContain('getRelatedArticles')
-    expect(article).toContain('Promise.all')
+    expect(article).toContain('getArticlePage')
+    expect(article).not.toContain('getComments(')
+    expect(article).not.toContain('getRelatedArticles(')
+    expect(article).not.toContain('getArticleEngagement(')
     expect(article).toContain('resolveCommentCount')
     expect(article).toContain('<ArticleReactions')
     expect(article).toContain('<RelatedArticles')
@@ -263,8 +264,7 @@ describe('editorial article reader surface', () => {
     expect(article).toContain(':comment-count="displayCommentCount"')
     expect(article).toContain(':url="article.url"')
     expect(article).toContain('name="heart"')
-    expect(article).toContain('refreshComments()')
-    expect(article).toContain('refreshRelated()')
+    expect(article).toContain('@retry="refresh()"')
   })
 
   it('hides embedded maximize controls only inside article prose', () => {

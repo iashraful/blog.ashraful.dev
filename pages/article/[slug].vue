@@ -18,7 +18,7 @@
         />
 
         <!-- Loading -->
-        <div v-else-if="pending" class="space-y-4 animate-pulse">
+        <div v-else-if="pending && !page" class="space-y-4 animate-pulse">
           <div class="h-10 bg-stone/50 dark:bg-white/10 rounded w-3/4"></div>
           <div class="h-4 bg-stone/50 dark:bg-white/10 rounded w-1/2"></div>
           <div class="aspect-[16/9] bg-stone/50 dark:bg-white/10 rounded-xl"></div>
@@ -100,18 +100,18 @@
 
             <RelatedArticles
               :articles="related ?? []"
-              :pending="relatedPending"
-              :error="Boolean(relatedError)"
-              @retry="refreshRelated()"
+              :pending="pending"
+              :error="relatedError"
+              @retry="refresh()"
             />
 
             <ArticleComments
               :comments="comments ?? []"
               :comment-count="displayCommentCount"
               :article-url="article.url"
-              :pending="commentsPending"
-              :error="Boolean(commentsError)"
-              @retry="refreshComments()"
+              :pending="pending"
+              :error="commentsError"
+              @retry="refresh()"
             />
           </div>
         </article>
@@ -130,40 +130,27 @@
 import { resolveCommentCount } from '~/utils/commentCount'
 
 const route = useRoute()
-const { getArticleBySlug, getComments, getRelatedArticles, getArticleEngagement, normalizeTags } = useDevtoApi()
+const { getArticlePage, normalizeTags } = useDevtoApi()
 
-const [
-  { data: article, error, pending, refresh },
-  { data: comments, error: commentsError, pending: commentsPending, refresh: refreshComments },
-  { data: related, error: relatedError, pending: relatedPending, refresh: refreshRelated },
-  { data: engagement },
-] = await Promise.all([
-  useAsyncData(
-    `article-${route.params.slug}`,
-    () => getArticleBySlug(route.params.slug as string),
-  ),
-  useAsyncData(
-    `article-comments-${route.params.slug}`,
-    () => getComments(route.params.slug as string),
-  ),
-  useAsyncData(
-    `article-related-${route.params.slug}`,
-    () => getRelatedArticles(route.params.slug as string),
-  ),
-  useAsyncData(
-    `article-engagement-${route.params.slug}`,
-    () => getArticleEngagement(route.params.slug as string),
-  ),
-])
+const { data: page, error, pending, refresh } = await useAsyncData(
+  `article-page-${route.params.slug}`,
+  () => getArticlePage(route.params.slug as string),
+)
+
+const article = computed(() => page.value?.article ?? null)
+const comments = computed(() => page.value?.comments ?? null)
+const related = computed(() => page.value?.related ?? null)
+const commentsError = computed(() => Boolean(page.value?.errors.comments))
+const relatedError = computed(() => Boolean(page.value?.errors.related))
 
 const reactionCount = computed(() =>
-  engagement.value?.positive_reactions_count ?? article.value?.positive_reactions_count ?? 0,
+  page.value?.engagement?.positive_reactions_count ?? article.value?.positive_reactions_count ?? 0,
 )
 
 const displayCommentCount = computed(() =>
   resolveCommentCount(
     comments.value,
-    engagement.value?.comments_count ?? article.value?.comments_count ?? 0,
+    page.value?.engagement?.comments_count ?? article.value?.comments_count ?? 0,
   ),
 )
 

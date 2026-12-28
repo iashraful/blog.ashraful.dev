@@ -62,3 +62,15 @@ export interface DevtoArticleEngagement {
   positive_reactions_count: number
   comments_count: number
 }
+
+export interface DevtoArticlePage {
+  article: DevtoArticle
+  comments: DevtoComment[] | null
+  related: DevtoArticleSummary[] | null
+  engagement: DevtoArticleEngagement | null
+  errors: {
+    comments: boolean
+    related: boolean
+    engagement: boolean
+  }
+}

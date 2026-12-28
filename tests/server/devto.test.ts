@@ -4,6 +4,7 @@ import {
   getDevtoAllArticles,
   getDevtoArticle,
   getDevtoArticleEngagement,
+  getDevtoArticlePage,
   getDevtoArticles,
   getDevtoArticlesByTag,
   getDevtoComments,
@@ -391,6 +392,20 @@ describe('DEV related articles', () => {
     expect(result.map(a => a.id)).toEqual([2])
   })
 
+  it('ignores malformed author entries when falling back to author articles', async () => {
+    vi.stubGlobal('$fetch', fetchMock
+      .mockResolvedValueOnce({ id: 1, slug: 'current', tag_list: '' })
+      .mockResolvedValueOnce([
+        summary(1, 'current', []),
+        { slug: 'malformed-entry' },
+        summary(2, 'valid-other', []),
+      ]))
+
+    const result = await getDevtoRelatedArticles('ashraful', 'current')
+
+    expect(result.map(a => a.id)).toEqual([2])
+  })
+
   it('sanitizes upstream failures while loading related articles', async () => {
     vi.stubGlobal('$fetch', fetchMock.mockRejectedValue(new Error('server-secret')))
 
@@ -429,6 +444,72 @@ describe('DEV article engagement', () => {
   })
 })
 
+describe('DEV article page aggregate', () => {
+  it('returns the article with comments, related articles, and engagement from one call', async () => {
+    const article = {
+      id: 1,
+      slug: 'current',
+      title: 'Current',
+      tag_list: ['vue'],
+      positive_reactions_count: 0,
+      comments_count: 0,
+    }
+    const comments = [{
+      id_code: 'c1',
+      body_html: '<p>Hi</p>',
+      created_at: '2026-01-01T00:00:00Z',
+      user: { name: 'Jane', username: 'jane', profile_image: null },
+    }]
+    const authorArticles = [
+      summary(1, 'current', ['vue'], 5, '2026-01-01T00:00:00Z', 2),
+      summary(2, 'related', ['vue'], 5, '2026-02-01T00:00:00Z', 2),
+    ]
+    vi.stubGlobal('$fetch', fetchMock.mockImplementation(async (url: string) => {
+      if (url === 'https://dev.to/api/articles/ashraful/current') return article
+      if (url === 'https://dev.to/api/comments?a_id=1') return comments
+      if (url === 'https://dev.to/api/articles?username=ashraful&per_page=200') return authorArticles
+      if (url === 'https://dev.to/api/articles?tags=vue&per_page=30') return authorArticles
+      throw new Error(`Unexpected fetch: ${url}`)
+    }))
+
+    const result = await getDevtoArticlePage('ashraful', 'current')
+
+    expect(result.article.id).toBe(1)
+    expect(result.comments).toEqual(comments)
+    expect(result.related?.map(a => a.id)).toEqual([2])
+    expect(result.engagement).toEqual({ positive_reactions_count: 5, comments_count: 2 })
+    expect(result.errors).toEqual({ comments: false, related: false, engagement: false })
+  })
+
+  it('isolates a comments failure from the article and other sections', async () => {
+    const article = {
+      id: 1,
+      slug: 'current',
+      title: 'Current',
+      tag_list: ['vue'],
+      positive_reactions_count: 3,
+      comments_count: 1,
+    }
+    vi.stubGlobal('$fetch', fetchMock.mockImplementation(async (url: string) => {
+      if (url === 'https://dev.to/api/articles/ashraful/current') return article
+      if (url === 'https://dev.to/api/comments?a_id=1') throw new Error('rate limited')
+      if (url === 'https://dev.to/api/articles?username=ashraful&per_page=200') return [
+        summary(1, 'current', ['vue'], 3, '2026-01-01T00:00:00Z', 1),
+      ]
+      if (url === 'https://dev.to/api/articles?tags=vue&per_page=30') return []
+      throw new Error(`Unexpected fetch: ${url}`)
+    }))
+
+    const result = await getDevtoArticlePage('ashraful', 'current')
+
+    expect(result.article.slug).toBe('current')
+    expect(result.comments).toBeNull()
+    expect(result.errors.comments).toBe(true)
+    expect(result.related).toEqual([])
+    expect(result.errors.related).toBe(false)
+  })
+})
+
 describe('DEV article engagement handler configuration', () => {
   it('keeps comment, related, and engagement handlers public and username-scoped', () => {
     const comments = readFileSync(
@@ -443,8 +524,12 @@ describe('DEV article engagement handler configuration', () => {
       new URL('../../server/api/devto/articles/[slug]/engagement.get.ts', import.meta.url),
       'utf8',
     )
+    const page = readFileSync(
+      new URL('../../server/api/devto/articles/[slug]/page.get.ts', import.meta.url),
+      'utf8',
+    )
 
-    for (const handler of [comments, related, engagement]) {
+    for (const handler of [comments, related, engagement, page]) {
       expect(handler).toContain("getRouterParam(event, 'slug')")
       expect(handler).toContain('config.public.devToUsername')
       expect(handler).not.toContain('devToApiKey')
@@ -452,6 +537,7 @@ describe('DEV article engagement handler configuration', () => {
     expect(comments).toContain('getDevtoComments(')
     expect(related).toContain('getDevtoRelatedArticles(')
     expect(engagement).toContain('getDevtoArticleEngagement(')
+    expect(page).toContain('getDevtoArticlePage(')
   })
 })
 

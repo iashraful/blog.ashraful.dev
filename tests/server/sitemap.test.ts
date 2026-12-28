@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import sitemapHandler from '../../server/routes/sitemap.xml'
 
+process.env.DEVTO_CACHE = 'false'
+
 describe('sitemap handler', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
