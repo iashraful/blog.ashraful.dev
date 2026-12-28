@@ -5,6 +5,7 @@ import {
   getDevtoArticle,
   getDevtoArticles,
   getDevtoArticlesByTag,
+  getDevtoComments,
   getDevtoFollowers,
   getDevtoUser,
 } from '../../server/utils/devto'
@@ -234,6 +235,44 @@ describe('DEV article handler configuration', () => {
 
     expect(handler).toContain('getDevtoFollowers(config.devToApiKey)')
     expect(handler).not.toContain('config.public')
+  })
+})
+
+describe('DEV server client comment requests', () => {
+  it('fetches the article then its threaded comments publicly', async () => {
+    const comments = [{
+      id_code: 'c1',
+      body_html: '<p>Nice post</p>',
+      created_at: '2026-01-02T00:00:00Z',
+      user: { name: 'Jane', username: 'jane', profile_image: 'https://example.com/jane.jpg' },
+      children: [],
+    }]
+    vi.stubGlobal('$fetch', fetchMock
+      .mockResolvedValueOnce({ id: 42 })
+      .mockResolvedValueOnce(comments))
+
+    await expect(getDevtoComments('ashraful', 'my-article')).resolves.toEqual(comments)
+    expect(fetchMock).toHaveBeenNthCalledWith(1, 'https://dev.to/api/articles/ashraful/my-article')
+    expect(fetchMock).toHaveBeenNthCalledWith(2, 'https://dev.to/api/comments?a_id=42')
+  })
+
+  it('rejects an invalid slug before calling DEV', async () => {
+    await expect(getDevtoComments('ashraful', '../x')).rejects.toMatchObject({
+      statusCode: 400,
+      statusMessage: 'Article slug is invalid',
+    })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('sanitizes upstream failures while loading comments', async () => {
+    vi.stubGlobal('$fetch', fetchMock
+      .mockResolvedValueOnce({ id: 42 })
+      .mockRejectedValue(new Error('server-secret')))
+
+    await expect(getDevtoComments('ashraful', 'my-article')).rejects.toMatchObject({
+      statusCode: 502,
+      statusMessage: 'DEV request failed',
+    })
   })
 })
 

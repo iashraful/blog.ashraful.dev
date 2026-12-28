@@ -49,6 +49,13 @@ export function getArticleTtlMs(): number {
   )
 }
 
+export function getCommentsTtlMs(): number {
+  return parseTtlSeconds(
+    process.env.DEV_TO_CACHE_TTL_COMMENTS,
+    getArticlesTtlMs(),
+  )
+}
+
 function getCacheDir(customDir?: string): string {
   if (customDir) return customDir
   if (process.env.DEVTO_CACHE_DIR) return process.env.DEVTO_CACHE_DIR

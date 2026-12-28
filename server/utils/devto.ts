@@ -2,6 +2,7 @@ import { createError } from 'h3'
 import type {
   DevtoArticle,
   DevtoArticleSummary,
+  DevtoComment,
   DevtoFollower,
   DevtoUser,
 } from '../../shared/types/devto'
@@ -9,6 +10,7 @@ import {
   getAboutTtlMs,
   getArticleTtlMs,
   getArticlesTtlMs,
+  getCommentsTtlMs,
   withDevtoFsCache,
 } from './devtoCache'
 
@@ -216,5 +218,23 @@ export async function getDevtoAllArticles(
       `/articles?username=${encodeURIComponent(configuredUsername)}&per_page=200`,
     ),
     { ttlMs: getArticlesTtlMs() },
+  )
+}
+
+export async function getDevtoComments(
+  username: unknown,
+  slug: unknown,
+): Promise<DevtoComment[]> {
+  const configuredUsername = requireUsername(username)
+  const articleSlug = requireSlug(slug)
+
+  return await withDevtoFsCache(
+    `comments_${configuredUsername}_${articleSlug}`,
+    async () => {
+      const article = await getDevtoArticle(configuredUsername, articleSlug)
+      const comments = await fetchDevto<DevtoComment[]>(`/comments?a_id=${article.id}`)
+      return Array.isArray(comments) ? comments : []
+    },
+    { ttlMs: getCommentsTtlMs() },
   )
 }

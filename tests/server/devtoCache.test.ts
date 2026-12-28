@@ -240,6 +240,7 @@ describe('devto filesystem cache', () => {
       getAboutTtlMs,
       getArticleTtlMs,
       getArticlesTtlMs,
+      getCommentsTtlMs,
       parseTtlSeconds,
     } = await import('../../server/utils/devtoCache')
 
@@ -261,19 +262,23 @@ describe('devto filesystem cache', () => {
     expect(getArticlesTtlMs()).toBe(3600 * 1000) // 1 hour
     expect(getAboutTtlMs()).toBe(86400 * 1000) // 24 hours
     expect(getArticleTtlMs()).toBe(Infinity) // forever
+    expect(getCommentsTtlMs()).toBe(3600 * 1000) // falls back to article list TTL
 
     // Env overrides
     process.env.DEV_TO_CACHE_TTL_ARTICLES = '1800' // 30 min
     process.env.DEV_TO_CACHE_TTL_ABOUT = '43200' // 12 hours
     process.env.DEV_TO_CACHE_TTL_ARTICLE = '604800' // 7 days
+    process.env.DEV_TO_CACHE_TTL_COMMENTS = '900'
 
     expect(getArticlesTtlMs()).toBe(1800 * 1000)
     expect(getAboutTtlMs()).toBe(43200 * 1000)
     expect(getArticleTtlMs()).toBe(604800 * 1000)
+    expect(getCommentsTtlMs()).toBe(900 * 1000)
 
     // Cleanup env
     delete process.env.DEV_TO_CACHE_TTL_ARTICLES
     delete process.env.DEV_TO_CACHE_TTL_ABOUT
     delete process.env.DEV_TO_CACHE_TTL_ARTICLE
+    delete process.env.DEV_TO_CACHE_TTL_COMMENTS
   })
 })

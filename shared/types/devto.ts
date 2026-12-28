@@ -41,3 +41,19 @@ export interface DevtoFollower {
   path: string
   profile_image: string
 }
+
+export interface DevtoCommentUser {
+  name: string
+  username: string
+  profile_image: string | null
+  profile_image_90?: string | null
+}
+
+export interface DevtoComment {
+  id_code: string
+  body_html: string
+  created_at: string
+  updated_at?: string | null
+  user: DevtoCommentUser
+  children?: DevtoComment[]
+}
