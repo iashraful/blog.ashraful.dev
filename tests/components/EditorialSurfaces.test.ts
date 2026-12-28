@@ -318,6 +318,22 @@ describe('article reactions callout', () => {
   })
 })
 
+describe('related articles section', () => {
+  it('renders a three-column article grid with loading, error, and hidden empty states', () => {
+    const related = source('components/RelatedArticles.vue')
+
+    expect(related).toContain('v-if="pending || error || articles.length > 0"')
+    expect(related).toContain('Related articles')
+    expect(related).toContain('<ArticleCard')
+    expect(related).toContain(':key="article.id"')
+    expect(related).toContain('lg:grid-cols-3')
+    expect(related).toContain('<ErrorBanner')
+    expect(related).toContain("Couldn't load related articles. Please try again.")
+    expect(related).toContain('emit(\'retry\')')
+    expect(related).toContain('bg-stone/50 dark:bg-white/10')
+  })
+})
+
 describe('editorial footer surface', () => {
   it('uses readable copy and a comfortable footer link target', () => {
     const footer = source('components/AppFooter.vue')
