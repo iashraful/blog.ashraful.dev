@@ -47,6 +47,7 @@
               {{ article.reading_time_minutes }} min read
             </span>
             <span class="inline-flex items-center gap-2">
+              <AppIcon name="heart" :size="16" />
               {{ article.positive_reactions_count }} reactions
             </span>
             <span class="inline-flex items-center gap-2">
@@ -78,17 +79,40 @@
             v-html="article.body_html"
           ></div>
 
-          <!-- Footer link -->
-          <div class="max-w-3xl mx-auto mt-14 pt-8 border-t border-stone text-center">
-            <a
-              :href="article.url"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex items-center gap-2 px-5 py-3 bg-accent text-white rounded-lg hover:bg-accent-hover transition-colors text-sm font-semibold"
-            >
-              View on dev.to
-              <AppIcon name="external" :size="16" />
-            </a>
+          <!-- Engagement -->
+          <div class="max-w-3xl mx-auto">
+            <ArticleReactions
+              :reactions="article.positive_reactions_count"
+              :url="article.url"
+            />
+
+            <div class="mt-10 pt-8 border-t border-stone text-center">
+              <a
+                :href="article.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-2 px-5 py-3 bg-accent text-white rounded-lg hover:bg-accent-hover transition-colors text-sm font-semibold"
+              >
+                View on dev.to
+                <AppIcon name="external" :size="16" />
+              </a>
+            </div>
+
+            <RelatedArticles
+              :articles="related ?? []"
+              :pending="relatedPending"
+              :error="Boolean(relatedError)"
+              @retry="refreshRelated()"
+            />
+
+            <ArticleComments
+              :comments="comments ?? []"
+              :comment-count="article.comments_count"
+              :article-url="article.url"
+              :pending="commentsPending"
+              :error="Boolean(commentsError)"
+              @retry="refreshComments()"
+            />
           </div>
         </article>
       </div>
@@ -104,12 +128,26 @@
 
 <script setup lang="ts">
 const route = useRoute()
-const { getArticleBySlug, normalizeTags } = useDevtoApi()
+const { getArticleBySlug, getComments, getRelatedArticles, normalizeTags } = useDevtoApi()
 
-const { data: article, error, pending, refresh } = await useAsyncData(
-  `article-${route.params.slug}`,
-  () => getArticleBySlug(route.params.slug as string)
-)
+const [
+  { data: article, error, pending, refresh },
+  { data: comments, error: commentsError, pending: commentsPending, refresh: refreshComments },
+  { data: related, error: relatedError, pending: relatedPending, refresh: refreshRelated },
+] = await Promise.all([
+  useAsyncData(
+    `article-${route.params.slug}`,
+    () => getArticleBySlug(route.params.slug as string),
+  ),
+  useAsyncData(
+    `article-comments-${route.params.slug}`,
+    () => getComments(route.params.slug as string),
+  ),
+  useAsyncData(
+    `article-related-${route.params.slug}`,
+    () => getRelatedArticles(route.params.slug as string),
+  ),
+])
 
 const tags = computed(() => {
   if (!article.value) return []

@@ -246,6 +246,22 @@ describe('editorial article reader surface', () => {
     expect(article).toContain('article.comments_count')
   })
 
+  it('loads comments and related articles in parallel and renders the engagement sections', () => {
+    const article = source('pages/article/[slug].vue')
+
+    expect(article).toContain('getComments')
+    expect(article).toContain('getRelatedArticles')
+    expect(article).toContain('Promise.all')
+    expect(article).toContain('<ArticleReactions')
+    expect(article).toContain('<RelatedArticles')
+    expect(article).toContain('<ArticleComments')
+    expect(article).toContain(':reactions="article.positive_reactions_count"')
+    expect(article).toContain(':url="article.url"')
+    expect(article).toContain('name="heart"')
+    expect(article).toContain('refreshComments()')
+    expect(article).toContain('refreshRelated()')
+  })
+
   it('hides embedded maximize controls only inside article prose', () => {
     const css = source('assets/css/main.css')
 
