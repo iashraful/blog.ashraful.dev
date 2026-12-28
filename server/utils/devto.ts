@@ -238,3 +238,70 @@ export async function getDevtoComments(
     { ttlMs: getCommentsTtlMs() },
   )
 }
+
+function normalizeServerTags(tags: string | string[] | undefined): string[] {
+  const list = Array.isArray(tags) ? tags : typeof tags === 'string' ? tags.split(',') : []
+  return list.map(tag => tag.trim().toLowerCase()).filter(Boolean)
+}
+
+export function rankRelatedArticles(
+  current: Pick<DevtoArticleSummary, 'id' | 'slug' | 'tag_list'>,
+  candidates: DevtoArticleSummary[],
+  limit = 3,
+): DevtoArticleSummary[] {
+  const currentTags = new Set(normalizeServerTags(current.tag_list))
+  if (currentTags.size === 0) return []
+
+  const seen = new Set<number>()
+  const ranked: Array<{ article: DevtoArticleSummary; overlap: number }> = []
+
+  for (const candidate of candidates) {
+    if (candidate.id === current.id || candidate.slug === current.slug) continue
+    if (seen.has(candidate.id)) continue
+    seen.add(candidate.id)
+
+    const overlap = normalizeServerTags(candidate.tag_list)
+      .filter(tag => currentTags.has(tag))
+      .length
+    if (overlap > 0) ranked.push({ article: candidate, overlap })
+  }
+
+  return ranked
+    .sort((a, b) =>
+      b.overlap - a.overlap
+      || b.article.positive_reactions_count - a.article.positive_reactions_count
+      || new Date(b.article.published_at).getTime() - new Date(a.article.published_at).getTime())
+    .slice(0, limit)
+    .map(entry => entry.article)
+}
+
+export async function getDevtoRelatedArticles(
+  username: unknown,
+  slug: unknown,
+): Promise<DevtoArticleSummary[]> {
+  const configuredUsername = requireUsername(username)
+  const articleSlug = requireSlug(slug)
+
+  return await withDevtoFsCache(
+    `related_${configuredUsername}_${articleSlug}`,
+    async () => {
+      const article = await getDevtoArticle(configuredUsername, articleSlug)
+      const tags = normalizeServerTags(article.tag_list)
+
+      if (tags.length > 0) {
+        const candidates = await fetchDevto<DevtoArticleSummary[]>(
+          `/articles?tags=${encodeURIComponent(tags.join(','))}&per_page=30`,
+        )
+        const ranked = rankRelatedArticles(article, candidates)
+        if (ranked.length > 0) return ranked
+      }
+
+      const authorArticles = await getDevtoAllArticles(configuredUsername)
+      return authorArticles
+        .filter(other => other.id !== article.id && other.slug !== articleSlug)
+        .sort((a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime())
+        .slice(0, 3)
+    },
+    { ttlMs: getArticlesTtlMs() },
+  )
+}

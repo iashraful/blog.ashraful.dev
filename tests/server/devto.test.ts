@@ -7,7 +7,9 @@ import {
   getDevtoArticlesByTag,
   getDevtoComments,
   getDevtoFollowers,
+  getDevtoRelatedArticles,
   getDevtoUser,
+  rankRelatedArticles,
 } from '../../server/utils/devto'
 
 process.env.DEVTO_CACHE = 'false'
@@ -270,6 +272,96 @@ describe('DEV server client comment requests', () => {
       .mockRejectedValue(new Error('server-secret')))
 
     await expect(getDevtoComments('ashraful', 'my-article')).rejects.toMatchObject({
+      statusCode: 502,
+      statusMessage: 'DEV request failed',
+    })
+  })
+})
+
+const summary = (id: number, slug: string, tags: string[], reactions = 0, publishedAt = '2026-01-01T00:00:00Z') => ({
+  id,
+  title: `Article ${id}`,
+  slug,
+  description: '',
+  cover_image: null,
+  social_image: null,
+  published_at: publishedAt,
+  reading_time_minutes: 1,
+  positive_reactions_count: reactions,
+  comments_count: 0,
+  tag_list: tags,
+  path: `/article-${id}`,
+  url: `https://dev.to/ashraful/${slug}`,
+})
+
+describe('DEV related articles', () => {
+  it('ranks by overlapping tags, excludes current, dedupes, and limits to 3', () => {
+    const current = summary(1, 'current', ['vue', 'nuxt'])
+    const candidates = [
+      summary(1, 'current', ['vue', 'nuxt'], 999),
+      summary(2, 'one-tag-popular', ['vue'], 500),
+      summary(3, 'two-tags-low', ['vue', 'nuxt'], 1),
+      summary(4, 'two-tags-high', ['nuxt', 'vue'], 50),
+      summary(4, 'two-tags-high', ['nuxt', 'vue'], 50),
+      summary(5, 'two-tags-recent', ['vue', 'nuxt'], 1, '2026-02-01T00:00:00Z'),
+      summary(6, 'two-tags-old', ['vue', 'nuxt'], 1, '2025-12-01T00:00:00Z'),
+    ]
+
+    expect(rankRelatedArticles(current, candidates).map(a => a.id)).toEqual([4, 5, 3])
+  })
+
+  it('fetches a single tag feed and returns ranked related articles', async () => {
+    const candidates = [
+      summary(2, 'related-two', ['vue', 'nuxt'], 10),
+      summary(1, 'current', ['vue', 'nuxt'], 100),
+      summary(3, 'related-one', ['vue'], 5),
+    ]
+    vi.stubGlobal('$fetch', fetchMock
+      .mockResolvedValueOnce({ id: 1, slug: 'current', tag_list: ['vue', 'nuxt'] })
+      .mockResolvedValueOnce(candidates))
+
+    const result = await getDevtoRelatedArticles('ashraful', 'current')
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, 'https://dev.to/api/articles/ashraful/current')
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      'https://dev.to/api/articles?tags=vue%2Cnuxt&per_page=30',
+    )
+    expect(result.map(a => a.id)).toEqual([2, 3])
+  })
+
+  it('falls back to the author other articles when tags are missing', async () => {
+    vi.stubGlobal('$fetch', fetchMock
+      .mockResolvedValueOnce({ id: 1, slug: 'current', tag_list: '' })
+      .mockResolvedValueOnce([
+        summary(1, 'current', [], 0, '2026-03-01T00:00:00Z'),
+        summary(2, 'older', [], 0, '2026-01-01T00:00:00Z'),
+        summary(3, 'newest', [], 0, '2026-02-01T00:00:00Z'),
+        summary(4, 'oldest', [], 0, '2025-12-01T00:00:00Z'),
+      ]))
+
+    const result = await getDevtoRelatedArticles('ashraful', 'current')
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, 'https://dev.to/api/articles/ashraful/current')
+    expect(fetchMock).toHaveBeenNthCalledWith(2, 'https://dev.to/api/articles?username=ashraful&per_page=200')
+    expect(result.map(a => a.id)).toEqual([3, 2, 4])
+  })
+
+  it('falls back to the author other articles when the tag feed has no usable matches', async () => {
+    vi.stubGlobal('$fetch', fetchMock
+      .mockResolvedValueOnce({ id: 1, slug: 'current', tag_list: ['vue'] })
+      .mockResolvedValueOnce([summary(1, 'current', ['vue'])])
+      .mockResolvedValueOnce([summary(1, 'current', []), summary(2, 'other', [])]))
+
+    const result = await getDevtoRelatedArticles('ashraful', 'current')
+
+    expect(result.map(a => a.id)).toEqual([2])
+  })
+
+  it('sanitizes upstream failures while loading related articles', async () => {
+    vi.stubGlobal('$fetch', fetchMock.mockRejectedValue(new Error('server-secret')))
+
+    await expect(getDevtoRelatedArticles('ashraful', 'current')).rejects.toMatchObject({
       statusCode: 502,
       statusMessage: 'DEV request failed',
     })
